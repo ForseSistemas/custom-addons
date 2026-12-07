@@ -1,0 +1,17 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_puesto_user,operaciones.puesto.user,model_operaciones_puesto,base.group_user,1,0,0,0
+access_puesto_th,operaciones.puesto.th,model_operaciones_puesto,group_operaciones_talento_humano,1,1,1,0
+access_puesto_director,operaciones.puesto.director,model_operaciones_puesto,group_operaciones_director,1,1,1,1
+access_puesto_system,operaciones.puesto.system,model_operaciones_puesto,base.group_system,1,1,1,1
+access_novedad_centralista,operaciones.novedad.centralista,model_operaciones_novedad,group_operaciones_centralista,1,1,1,0
+access_novedad_asistente,operaciones.novedad.asistente,model_operaciones_novedad,group_operaciones_asistente,1,1,0,1
+access_novedad_contabilidad,operaciones.novedad.contabilidad,model_operaciones_novedad,group_operaciones_contabilidad,1,0,0,0
+access_novedad_medico,operaciones.novedad.medico,model_operaciones_novedad,group_operaciones_medico,1,0,0,0
+access_novedad_th,operaciones.novedad.th,model_operaciones_novedad,group_operaciones_talento_humano,1,0,1,0
+access_novedad_director,operaciones.novedad.director,model_operaciones_novedad,group_operaciones_director,1,1,1,1
+access_novedad_system,operaciones.novedad.system,model_operaciones_novedad,base.group_system,1,1,1,1
+access_alerta_asistente,operaciones.alerta.asistente,model_operaciones_alerta,group_operaciones_asistente,1,1,0,0
+access_alerta_medico,operaciones.alerta.medico,model_operaciones_alerta,group_operaciones_medico,1,1,0,0
+access_alerta_th,operaciones.alerta.th,model_operaciones_alerta,group_operaciones_talento_humano,1,1,0,0
+access_alerta_director,operaciones.alerta.director,model_operaciones_alerta,group_operaciones_director,1,1,1,1
+access_alerta_system,operaciones.alerta.system,model_operaciones_alerta,base.group_system,1,1,1,1

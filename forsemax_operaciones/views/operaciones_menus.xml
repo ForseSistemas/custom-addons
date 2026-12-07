@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_operaciones_root"
+              name="Operaciones"
+              groups="group_operaciones_centralista,group_operaciones_asistente,group_operaciones_contabilidad,group_operaciones_medico,group_operaciones_talento_humano,base.group_system"
+              sequence="20"/>
+
+    <menuitem id="menu_operaciones_novedades"
+              name="Novedades"
+              parent="menu_operaciones_root"
+              action="action_operaciones_novedad"
+              sequence="10"/>
+
+    <menuitem id="menu_operaciones_alertas"
+              name="Alertas"
+              parent="menu_operaciones_root"
+              action="action_operaciones_alerta"
+              groups="group_operaciones_asistente,group_operaciones_medico,group_operaciones_talento_humano,base.group_system"
+              sequence="20"/>
+
+    <menuitem id="menu_operaciones_resumen"
+              name="Resumen"
+              parent="menu_operaciones_root"
+              action="action_operaciones_resumen"
+              groups="group_operaciones_asistente,group_operaciones_director,base.group_system"
+              sequence="30"/>
+
+    <menuitem id="menu_operaciones_config"
+              name="Configuración"
+              parent="menu_operaciones_root"
+              groups="group_operaciones_talento_humano,base.group_system"
+              sequence="90"/>
+
+    <menuitem id="menu_operaciones_puestos"
+              name="Puestos"
+              parent="menu_operaciones_config"
+              action="action_operaciones_puesto"
+              sequence="10"/>
+</odoo>
