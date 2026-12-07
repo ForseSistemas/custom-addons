@@ -69,10 +69,10 @@ class FakeOdoo:
                     fila[k] = v
 
 
-def hacer_excel(ruta, filas_activos, filas_cesantes=()):
+def hacer_excel(ruta, filas_activos, filas_cesantes=(), cab=None):
     from openpyxl import Workbook
     wb = Workbook()
-    cab = ['Cédula', 'Apellidos y Nombres', 'Departamento', 'Cargo', 'Centro de Costo',
+    cab = cab or ['Cédula', 'Apellidos y Nombres', 'Departamento', 'Cargo', 'Centro de Costo',
            'Área', 'Teléfono', 'Dirección', 'Motivo de retiro', 'Fecha de Ingreso',
            'Fecha de Salida', 'Columna Extra']
     ws = wb.active
@@ -151,7 +151,7 @@ class TestImportador(unittest.TestCase):
         i, _, _ = self._correr(odoo, aplicar=False)
         self.assertEqual(odoo.escrituras, 0)
         self.assertEqual(i.stats['nuevos'], 3)   # Ana, Beto, Carla (cédula 1700000001 es válida)
-        self.assertEqual(i.stats['omitidos'], 2)  # cédula mala y sin cédula
+        self.assertEqual(i.stats['filas_omitidas'], 2)  # cédula mala y sin cédula
 
     def test_apply_crea_y_mapea(self):
         odoo = FakeOdoo()
@@ -192,6 +192,59 @@ class TestImportador(unittest.TestCase):
                    if e['identification_id'] == CED_OK_1)
         self.assertEqual(ana['mobile_phone'], '0111111111')   # no se pisó
         self.assertEqual(ana['private_street'], 'Calle Falsa 123')  # se completó
+
+    def test_reingreso_activo_no_se_archiva_y_conserva_contratos(self):
+        """La misma cédula en ACTIVOS y en CESANTES: un empleado activo, dos contratos."""
+        xlsx = os.path.join(self.tmp.name, 'reingreso.xlsx')
+        hacer_excel(
+            xlsx,
+            [fila(CED_OK_1, ing=date(2024, 1, 15))],
+            [fila(CED_OK_1, motivo='Renuncia', ing=date(2020, 3, 1), sal=date(2022, 5, 31)),
+             fila(CED_OK_1, motivo='Renuncia', ing=date(2022, 9, 1), sal=date(2023, 8, 31))],
+        )
+        for _ in range(2):  # la segunda pasada no debe duplicar nada
+            odoo = self.odoo_previo = getattr(self, 'odoo_previo', FakeOdoo())
+            filas, _ = imp.leer_excel(xlsx)
+            i = imp.Importador(odoo, aplicar=True)
+            i.ejecutar(filas)
+        emps = list(odoo.datos['hr.employee'].values())
+        self.assertEqual(len(emps), 1)
+        self.assertTrue(emps[0]['active'])
+        estados = sorted(c['state'] for c in odoo.datos['hr.contract'].values())
+        self.assertEqual(estados, ['close', 'close', 'open'])
+        self.assertEqual(i.stats['contratos_nuevos'], 0)
+        self.assertEqual(i.stats['contratos_existentes'], 3)
+
+    def test_contratos_que_se_solapan_un_dia_se_ajustan(self):
+        xlsx = os.path.join(self.tmp.name, 'solape.xlsx')
+        hacer_excel(
+            xlsx,
+            [fila(CED_OK_1, ing=date(2022, 12, 15))],
+            [fila(CED_OK_1, motivo='Renuncia', ing=date(2021, 12, 15), sal=date(2022, 12, 15))],
+        )
+        odoo = FakeOdoo()
+        filas, _ = imp.leer_excel(xlsx)
+        i = imp.Importador(odoo, aplicar=True)
+        i.ejecutar(filas)
+        cerrado = next(c for c in odoo.datos['hr.contract'].values() if c['state'] == 'close')
+        self.assertEqual(cerrado['date_end'], '2022-12-14')
+        self.assertIn('fin_ajustado_por_solapamiento', {a[3] for a in i.anomalias})
+
+    def test_encabezados_reales_del_excel_de_forsemax(self):
+        xlsx = os.path.join(self.tmp.name, 'real.xlsx')
+        cab = ['# ID', 'Empleado', 'Area', 'Departamento', 'Cargo', 'Centro de Costo',
+               'Subarea', 'Inicio de Contrato', 'Telefono', 'Dirección']
+        hacer_excel(xlsx, [[CED_OK_1, 'Ana Prueba', 'Zona 1', 'Operaciones', 'Guardia',
+                            'Puesto Norte', 'Garita 2', date(2024, 1, 15), '0999999999', 'Calle 1']],
+                    cab=cab)
+        filas, sin_mapear = imp.leer_excel(xlsx)
+        self.assertEqual(sin_mapear, [])
+        odoo = FakeOdoo()
+        imp.Importador(odoo, aplicar=True).ejecutar(filas)
+        emp = next(iter(odoo.datos['hr.employee'].values()))
+        self.assertEqual(emp['identification_id'], CED_OK_1)
+        self.assertEqual(emp['subarea'], 'Garita 2')
+        self.assertEqual(len(odoo.datos['hr.contract']), 1)
 
     def test_informe_csv_enmascara_cedulas(self):
         odoo = FakeOdoo()

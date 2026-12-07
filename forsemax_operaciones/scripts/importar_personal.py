@@ -15,7 +15,7 @@ Mapeo:
     Área -> etiquetas del empleado      Teléfono -> mobile_phone
     Dirección -> private_street         Motivo de retiro -> motivo de salida
     Estado ACTIVO/CESANTE -> activo/archivado (o por nombre de hoja)
-    Un contrato por fila (si hay fecha de ingreso).
+    Una persona = un empleado; cada fila = un contrato (reingresos incluidos).
 
 Ejemplo:
     python importar_personal.py --xlsx datos.xlsx --url http://localhost:8069 \\
@@ -31,14 +31,14 @@ import sys
 import unicodedata
 import xmlrpc.client
 from collections import Counter
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 # ----------------------------------------------------------------------
 # Utilidades puras (se prueban sin Odoo)
 # ----------------------------------------------------------------------
 
 ALIAS = {
-    'cedula': ['cedula', 'cedula de identidad', 'identificacion', 'ci', 'cedula/pasaporte'],
+    'cedula': ['id', 'cedula', 'cedula de identidad', 'identificacion', 'ci', 'cedula/pasaporte'],
     'nombre': ['apellidos y nombres', 'nombres y apellidos', 'nombre', 'nombres',
                'empleado', 'agente', 'colaborador', 'nombre completo'],
     'apellidos': ['apellidos', 'apellido'],
@@ -46,12 +46,13 @@ ALIAS = {
     'cargo': ['cargo'],
     'puesto': ['centro de costo', 'centro de costos', 'puesto'],
     'area': ['area'],
+    'subarea': ['subarea', 'sub area'],
     'telefono': ['telefono', 'celular', 'telefono celular', 'movil'],
     'direccion': ['direccion', 'domicilio'],
     'motivo': ['motivo de retiro', 'motivo retiro', 'motivo de salida', 'motivo'],
     'estado': ['estado', 'situacion'],
-    'ingreso': ['fecha de ingreso', 'fecha ingreso', 'ingreso', 'fecha de entrada'],
-    'salida': ['fecha de salida', 'fecha salida', 'fecha de retiro', 'fecha retiro', 'salida'],
+    'ingreso': ['inicio de contrato', 'fecha de ingreso', 'fecha ingreso', 'ingreso', 'fecha de entrada'],
+    'salida': ['fecha fin de contrato', 'fecha de salida', 'fecha salida', 'fecha de retiro', 'fecha retiro', 'salida'],
 }
 
 
@@ -190,6 +191,11 @@ class ClienteOdoo:
         return self._call(modelo, 'write', ids, vals)
 
 
+def _detalle_error(fault):
+    lineas = [l.strip() for l in (fault.faultString or '').splitlines() if l.strip()]
+    return ' | '.join(lineas[-3:])[:300]
+
+
 # ----------------------------------------------------------------------
 # Lógica de importación
 # ----------------------------------------------------------------------
@@ -216,7 +222,7 @@ class Importador:
         clave = (modelo, nombre.casefold())
         if clave in self.cache:
             return self.cache[clave]
-        hallado = self.c.buscar(modelo, [(campo_nombre, '=ilike', nombre)], ['id'], inactivos=True)
+        hallado = self.c.buscar(modelo, [(campo_nombre, '=ilike', re.sub(r'([\\%_])', r'\\\1', nombre))], ['id'], inactivos=True)
         if hallado:
             id_ = hallado[0]['id']
         else:
@@ -233,34 +239,16 @@ class Importador:
                                tipo, detalle))
         self.stats['anomalia:' + tipo] += 1
 
-    # -- una fila --
-    def procesar(self, reg):
-        cedula = re.sub(r'\D', '', limpiar(reg.get('cedula'))).zfill(10) if limpiar(reg.get('cedula')) else ''
-        nombre = limpiar(reg.get('nombre'))
-        if reg.get('apellidos'):
-            nombre = (limpiar(reg['apellidos']) + ' ' + nombre).strip()
-        if not cedula:
-            self._anomalia(reg, 'sin_cedula')
-            self.stats['omitidos'] += 1
-            return
-        if not nombre:
-            self._anomalia(reg, 'sin_nombre')
-            self.stats['omitidos'] += 1
-            return
-        if not cedula_valida(cedula):
-            self._anomalia(reg, 'cedula_invalida', 'dígito verificador o formato')
-            if not self.permitir_invalida:
-                self.stats['omitidos'] += 1
-                return
-
-        cesante = (es_cesante(reg.get('estado')) if limpiar(reg.get('estado'))
-                   else es_cesante(reg['_hoja']))
+    # -- valores de una fila --
+    def _valores(self, reg, cedula, nombre, cesante):
         vals = {'name': nombre, 'identification_id': cedula, 'active': not cesante}
         for campo, (modelo, campo_odoo) in CATALOGOS.items():
             if limpiar(reg.get(campo)):
                 vals[campo_odoo] = self._catalogo(modelo, limpiar(reg[campo]))
         if limpiar(reg.get('area')):
             vals['category_ids'] = [self._catalogo('hr.employee.category', limpiar(reg['area']))]
+        if limpiar(reg.get('subarea')):
+            vals['subarea'] = limpiar(reg['subarea'])
         if limpiar(reg.get('telefono')):
             vals['mobile_phone'] = limpiar(reg['telefono'])
         if limpiar(reg.get('direccion')):
@@ -270,13 +258,53 @@ class Importador:
             vals['departure_description'] = limpiar(reg['motivo'])
         elif cesante:
             self._anomalia(reg, 'cesante_sin_motivo')
+        return vals
+
+    def _fila_cesante(self, reg):
+        if limpiar(reg.get('estado')):
+            return es_cesante(reg.get('estado'))
+        return es_cesante(reg['_hoja'])
+
+    def _validar(self, reg):
+        """Devuelve (cedula, nombre) o None si la fila no se puede importar."""
+        bruto = limpiar(reg.get('cedula'))
+        cedula = re.sub(r'\D', '', bruto).zfill(10) if bruto else ''
+        nombre = limpiar(reg.get('nombre'))
+        if reg.get('apellidos'):
+            nombre = (limpiar(reg['apellidos']) + ' ' + nombre).strip()
+        motivo = None
+        if not cedula:
+            motivo = 'sin_cedula'
+        elif not nombre:
+            motivo = 'sin_nombre'
+        elif not cedula_valida(cedula):
+            self._anomalia(reg, 'cedula_invalida', 'dígito verificador o formato')
+            if not self.permitir_invalida:
+                motivo = 'ya_informada'
+        if motivo:
+            if motivo != 'ya_informada':
+                self._anomalia(reg, motivo)
+            self.stats['filas_omitidas'] += 1
+            return None
+        return cedula, nombre
+
+    # -- una persona: puede tener varias filas (reingresos, contratos sucesivos) --
+    def procesar_persona(self, cedula, nombre, regs):
+        activos = [r for r in regs if not self._fila_cesante(r)]
+        cesante = not activos
+        # La ficha del empleado sale de su fila vigente (o de la más reciente).
+        clave = ((lambda r: parsear_fecha(r.get('ingreso')) or date.min) if activos else
+                 (lambda r: parsear_fecha(r.get('salida')) or parsear_fecha(r.get('ingreso')) or date.min))
+        principal = max(activos or regs, key=clave)
+        vals = self._valores(principal, cedula, nombre, cesante)
+        if len(regs) > 1:
+            self.stats['personas_con_varias_filas'] += 1
 
         existentes = self.c.buscar(
-            'hr.employee', [('identification_id', '=', cedula)],
-            list(vals) + ['id'], inactivos=True)
+            'hr.employee', [('identification_id', '=', cedula)], list(vals) + ['id'], inactivos=True)
         if len(existentes) > 1:
-            self._anomalia(reg, 'cedula_duplicada_en_odoo', '%d empleados' % len(existentes))
-            self.stats['omitidos'] += 1
+            self._anomalia(principal, 'cedula_duplicada_en_odoo', '%d empleados' % len(existentes))
+            self.stats['filas_omitidas'] += len(regs)
             return
         if existentes:
             emp_id = existentes[0]['id']
@@ -293,8 +321,19 @@ class Importador:
             self._falsos -= 1
             if self.aplicar:
                 emp_id = self.c.crear('hr.employee', vals)
-        self.stats['cesantes' if cesante else 'activos'] += 1
-        self._contrato(reg, emp_id, vals, cesante, existe=bool(existentes))
+        self.stats['personas_cesantes' if cesante else 'personas_activas'] += 1
+
+        inicios = set()
+        if existentes:
+            inicios = {c.get('date_start') for c in self.c.buscar(
+                'hr.contract', [('employee_id', '=', emp_id)], ['date_start'], inactivos=True)}
+        # Cronológico: cada contrato termina antes de que empiece el siguiente
+        # (Odoo no admite contratos de una misma persona que se solapen ni un día).
+        regs_ord = sorted(regs, key=lambda r: parsear_fecha(r.get('ingreso')) or date.min)
+        inicios_ord = [parsear_fecha(r.get('ingreso')) for r in regs_ord]
+        for k, reg in enumerate(regs_ord):
+            limite = next((d for d in inicios_ord[k + 1:] if d and d != inicios_ord[k]), None)
+            self._contrato(reg, emp_id, nombre, inicios, limite)
 
     @staticmethod
     def _solo_vacios(actual, vals):
@@ -314,39 +353,61 @@ class Importador:
                 cambios[k] = v
         return cambios
 
-    def _contrato(self, reg, emp_id, vals, cesante, existe):
+    def _contrato(self, reg, emp_id, nombre, inicios, limite=None):
         ingreso = parsear_fecha(reg.get('ingreso'))
         if not ingreso:
             self._anomalia(reg, 'sin_fecha_ingreso', 'no se crea contrato')
             return
-        if existe and self.c.buscar('hr.contract', [('employee_id', '=', emp_id)], ['id'],
-                                    inactivos=True):
+        if ingreso.isoformat() in inicios:
             self.stats['contratos_existentes'] += 1
             return
+        cesante = self._fila_cesante(reg)
         salida = parsear_fecha(reg.get('salida'))
         if salida and salida < ingreso:
             self._anomalia(reg, 'salida_anterior_a_ingreso')
             salida = None
+        if limite and (not salida or salida >= limite):
+            self._anomalia(reg, 'fin_ajustado_por_solapamiento',
+                           'fin %s -> %s' % (salida or 'vacío', limite - timedelta(days=1)))
+            salida = limite - timedelta(days=1)
         contrato = {
-            'name': 'Contrato %s' % vals['name'],
+            'name': 'Contrato %s' % nombre,
             'employee_id': emp_id,
             'date_start': ingreso.isoformat(),
             'date_end': salida.isoformat() if salida else False,
             'wage': 0.0,  # el Excel no trae salario: se completa luego
             'state': 'close' if cesante else 'open',
         }
-        for campo in ('department_id', 'job_id'):
-            if campo in vals:
-                contrato[campo] = vals[campo]
-        self.stats['contratos_nuevos'] += 1
+        if limpiar(reg.get('departamento')):
+            contrato['department_id'] = self._catalogo('hr.department', limpiar(reg['departamento']))
+        if limpiar(reg.get('cargo')):
+            contrato['job_id'] = self._catalogo('hr.job', limpiar(reg['cargo']))
         if self.aplicar:
-            self.c.crear('hr.contract', contrato)
+            try:
+                self.c.crear('hr.contract', contrato)
+            except xmlrpc.client.Fault as e:
+                self._anomalia(reg, 'error_contrato', _detalle_error(e))
+                self.stats['contratos_con_error'] += 1
+                return
+        inicios.add(ingreso.isoformat())
+        self.stats['contratos_nuevos'] += 1
 
     def ejecutar(self, filas):
-        for i, reg in enumerate(filas, start=1):
-            self.procesar(reg)
+        grupos = {}
+        for reg in filas:
+            valido = self._validar(reg)
+            if valido:
+                grupos.setdefault(valido[0], (valido[1], []))[1].append(reg)
+        total = len(grupos)
+        for i, (cedula, (nombre, regs)) in enumerate(grupos.items(), start=1):
+            try:
+                self.procesar_persona(cedula, nombre, regs)
+            except xmlrpc.client.Fault as e:
+                # Un error de Odoo en una persona no debe abortar el lote: se informa y se sigue.
+                self._anomalia(regs[0], 'error_odoo', _detalle_error(e))
+                self.stats['personas_con_error'] += 1
             if self.lote and i % self.lote == 0:
-                print('  ... %d/%d filas' % (i, len(filas)), file=sys.stderr)
+                print('  ... %d/%d personas' % (i, total), file=sys.stderr)
         return self.stats
 
     def escribir_informe(self, ruta):
