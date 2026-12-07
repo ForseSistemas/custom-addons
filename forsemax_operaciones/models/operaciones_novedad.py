@@ -45,6 +45,8 @@ TIPOS_JUSTIFICADOS = (
 )
 # Origen de las novedades que pasan por las reglas de registro manual
 ORIGENES_MANUALES = ('central', 'talento_humano')
+# Origenes cuyo justificado absorbe el FALTO previo (incluye el certificado médico)
+ORIGENES_ABSORBEN = ORIGENES_MANUALES + ('medico_auto',)
 
 
 class OperacionesNovedad(models.Model):
@@ -302,7 +304,7 @@ class OperacionesNovedad(models.Model):
         for vals in vals_list:
             cantidad = 0
             if (
-                vals.get('origen', 'central') in ORIGENES_MANUALES
+                vals.get('origen', 'central') in ORIGENES_ABSORBEN
                 and vals.get('tipo') in TIPOS_JUSTIFICADOS
             ):
                 cantidad = self._absorber_faltos(vals)
@@ -395,12 +397,16 @@ class OperacionesNovedad(models.Model):
             return
         fin = fechas[-1]
         Alerta = self.env['operaciones.alerta'].sudo()
-        if Alerta.search_count([
+        activa = Alerta.search([
             ('employee_id', '=', self.employee_id.id),
             ('tipo', '=', 'consecutivas'),
             ('state', '=', 'activa'),
-            ('fecha_fin', '=', fin),
-        ]):
+            ('fecha_inicio', '=', inicio),
+        ], limit=1)
+        if activa:
+            # La racha sigue: se actualiza la alerta en vez de crear otra.
+            if activa.fecha_fin != fin:
+                activa.write({'dias_consecutivos': consecutivas, 'fecha_fin': fin})
             return
         Alerta.create({
             'tipo': 'consecutivas',
