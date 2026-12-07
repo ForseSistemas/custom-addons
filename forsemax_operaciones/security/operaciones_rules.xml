@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- El asistente solo puede eliminar FALTOS (no otros tipos de novedad). -->
+    <record id="rule_novedad_asistente_unlink" model="ir.rule">
+        <field name="name">Asistente: solo elimina faltos</field>
+        <field name="model_id" ref="model_operaciones_novedad"/>
+        <field name="domain_force">[('tipo', '=', 'falto')]</field>
+        <field name="groups" eval="[(4, ref('group_operaciones_asistente'))]"/>
+        <field name="perm_read" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+
+    <!-- El director hereda el grupo asistente: sin esta regla quedaría limitado a faltos. -->
+    <record id="rule_novedad_director_unlink" model="ir.rule">
+        <field name="name">Director: elimina cualquier novedad</field>
+        <field name="model_id" ref="model_operaciones_novedad"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_operaciones_director'))]"/>
+        <field name="perm_read" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+</odoo>

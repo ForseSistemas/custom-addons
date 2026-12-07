@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_operaciones_novedad_tree" model="ir.ui.view">
+        <field name="name">operaciones.novedad.tree</field>
+        <field name="model">operaciones.novedad</field>
+        <field name="arch" type="xml">
+            <tree string="Novedades"
+                  decoration-danger="tipo == 'falto'"
+                  decoration-success="justificado"
+                  decoration-warning="pendiente_cobertura">
+                <field name="fecha"/>
+                <field name="turno"/>
+                <field name="employee_id"/>
+                <field name="cedula" optional="hide"/>
+                <field name="puesto_id"/>
+                <field name="tipo"/>
+                <field name="cubre_id" optional="show"/>
+                <field name="monto" optional="hide"/>
+                <field name="estado_pago" widget="badge" optional="show"
+                       decoration-warning="estado_pago == 'pendiente'"
+                       decoration-success="estado_pago == 'pagado'"/>
+                <field name="justificado" column_invisible="1"/>
+                <field name="pendiente_cobertura" column_invisible="1"/>
+                <field name="currency_id" column_invisible="1"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_operaciones_novedad_form" model="ir.ui.view">
+        <field name="name">operaciones.novedad.form</field>
+        <field name="model">operaciones.novedad</field>
+        <field name="arch" type="xml">
+            <form string="Novedad">
+                <sheet>
+                    <field name="requiere_cobertura" invisible="1"/>
+                    <field name="requiere_pago" invisible="1"/>
+                    <field name="currency_id" invisible="1"/>
+                    <div class="alert alert-info" role="alert" invisible="origen != 'adelanto_auto'">
+                        <strong>Generada automáticamente por un adelanto de guardia.</strong>
+                        El agente queda exento de FALTO en este turno.
+                    </div>
+                    <div class="alert alert-warning" role="alert" invisible="not pendiente_cobertura">
+                        Esta novedad todavía no tiene quien cubra el turno.
+                    </div>
+                    <field name="pendiente_cobertura" invisible="1"/>
+                    <field name="origen" invisible="1"/>
+                    <group>
+                        <group string="Turno">
+                            <field name="fecha"/>
+                            <field name="turno"/>
+                            <field name="centralista_id" readonly="1"/>
+                        </group>
+                        <group string="Agente">
+                            <field name="cedula_buscar" placeholder="Escriba la cédula..."/>
+                            <field name="employee_id"/>
+                            <field name="cedula"/>
+                            <field name="puesto_agente_id"/>
+                            <field name="puesto_id"/>
+                        </group>
+                    </group>
+                    <group string="Novedad">
+                        <field name="tipo"/>
+                        <field name="motivo"/>
+                        <field name="observaciones"/>
+                    </group>
+                    <group invisible="not requiere_cobertura">
+                        <group string="Cobertura">
+                            <field name="cubre_cedula_buscar" placeholder="Escriba la cédula..."/>
+                            <field name="cubre_id"/>
+                        </group>
+                        <group string="Pago de la cobertura" invisible="not requiere_pago">
+                            <field name="tipo_pago"/>
+                            <field name="monto"/>
+                            <field name="estado_pago" readonly="1"/>
+                        </group>
+                    </group>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_operaciones_novedad_search" model="ir.ui.view">
+        <field name="name">operaciones.novedad.search</field>
+        <field name="model">operaciones.novedad</field>
+        <field name="arch" type="xml">
+            <search string="Buscar Novedades">
+                <field name="employee_id"/>
+                <field name="cedula"/>
+                <field name="puesto_id"/>
+                <field name="cubre_id"/>
+                <filter string="Hoy" name="hoy"
+                        domain="[('fecha', '=', context_today().strftime('%Y-%m-%d'))]"/>
+                <filter string="Faltos" name="faltos" domain="[('tipo', '=', 'falto')]"/>
+                <filter string="Justificadas" name="justificadas" domain="[('justificado', '=', True)]"/>
+                <filter string="Sin cobertura" name="sin_cobertura" domain="[('pendiente_cobertura', '=', True)]"/>
+                <filter string="Pago pendiente" name="pago_pendiente" domain="[('estado_pago', '=', 'pendiente')]"/>
+                <separator/>
+                <filter string="Fecha" name="filter_fecha" date="fecha"/>
+                <group expand="0" string="Agrupar por">
+                    <filter string="Tipo" name="group_tipo" context="{'group_by': 'tipo'}"/>
+                    <filter string="Puesto" name="group_puesto" context="{'group_by': 'puesto_id'}"/>
+                    <filter string="Agente" name="group_agente" context="{'group_by': 'employee_id'}"/>
+                    <filter string="Turno" name="group_turno" context="{'group_by': 'turno'}"/>
+                    <filter string="Mes" name="group_mes" context="{'group_by': 'fecha:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_operaciones_novedad_graph" model="ir.ui.view">
+        <field name="name">operaciones.novedad.graph</field>
+        <field name="model">operaciones.novedad</field>
+        <field name="arch" type="xml">
+            <graph string="Novedades por tipo" type="bar">
+                <field name="tipo"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_operaciones_novedad_pivot" model="ir.ui.view">
+        <field name="name">operaciones.novedad.pivot</field>
+        <field name="model">operaciones.novedad</field>
+        <field name="arch" type="xml">
+            <pivot string="Resumen de novedades">
+                <field name="puesto_id" type="row"/>
+                <field name="tipo" type="col"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_operaciones_novedad" model="ir.actions.act_window">
+        <field name="name">Novedades</field>
+        <field name="res_model">operaciones.novedad</field>
+        <field name="view_mode">tree,form</field>
+        <field name="context">{'search_default_hoy': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Registre la primera novedad de turno</p>
+            <p>Faltos, cambios, coberturas, descansos médicos y renuncias del personal operativo.</p>
+        </field>
+    </record>
+
+    <record id="action_operaciones_resumen" model="ir.actions.act_window">
+        <field name="name">Resumen de Novedades</field>
+        <field name="res_model">operaciones.novedad</field>
+        <field name="view_mode">graph,pivot</field>
+    </record>
+</odoo>

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_operaciones_alerta_tree" model="ir.ui.view">
+        <field name="name">operaciones.alerta.tree</field>
+        <field name="model">operaciones.alerta</field>
+        <field name="arch" type="xml">
+            <tree string="Alertas" decoration-danger="state == 'activa'" decoration-muted="state == 'atendida'">
+                <field name="fecha_deteccion"/>
+                <field name="tipo"/>
+                <field name="employee_id"/>
+                <field name="dias_consecutivos"/>
+                <field name="fecha_inicio"/>
+                <field name="fecha_fin"/>
+                <field name="state" widget="badge"
+                       decoration-danger="state == 'activa'" decoration-success="state == 'atendida'"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_operaciones_alerta_form" model="ir.ui.view">
+        <field name="name">operaciones.alerta.form</field>
+        <field name="model">operaciones.alerta</field>
+        <field name="arch" type="xml">
+            <form string="Alerta">
+                <header>
+                    <button name="action_atender" type="object" string="Marcar como atendida"
+                            class="btn-primary" invisible="state != 'activa'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="activa,atendida"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="tipo"/>
+                            <field name="employee_id"/>
+                            <field name="cedula"/>
+                        </group>
+                        <group>
+                            <field name="dias_consecutivos"/>
+                            <field name="fecha_inicio"/>
+                            <field name="fecha_fin"/>
+                            <field name="fecha_deteccion"/>
+                        </group>
+                    </group>
+                    <group string="Atención">
+                        <field name="observaciones" placeholder="Observaciones sobre la atención de esta alerta..."/>
+                        <field name="atendido_por_id"/>
+                        <field name="fecha_atencion"/>
+                    </group>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_operaciones_alerta_search" model="ir.ui.view">
+        <field name="name">operaciones.alerta.search</field>
+        <field name="model">operaciones.alerta</field>
+        <field name="arch" type="xml">
+            <search string="Buscar Alertas">
+                <field name="employee_id"/>
+                <field name="cedula"/>
+                <filter string="Activas" name="activas" domain="[('state', '=', 'activa')]"/>
+                <filter string="Atendidas" name="atendidas" domain="[('state', '=', 'atendida')]"/>
+                <group expand="0" string="Agrupar por">
+                    <filter string="Tipo" name="group_tipo" context="{'group_by': 'tipo'}"/>
+                    <filter string="Estado" name="group_estado" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_operaciones_alerta" model="ir.actions.act_window">
+        <field name="name">Alertas de Ausentismo</field>
+        <field name="res_model">operaciones.alerta</field>
+        <field name="view_mode">tree,form</field>
+        <field name="context">{'search_default_activas': 1}</field>
+    </record>
+</odoo>
