@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Operaciones FORSEMAX',
-    'version': '17.0.1.0.0',
+    'version': '17.0.1.1.0',
     'summary': 'Novedades de turno, coberturas y alertas de ausentismo del personal operativo',
     'description': """
 Operaciones FORSEMAX
@@ -31,12 +31,17 @@ público, dashboard, informes PDF y nómina.
         'security/operaciones_groups.xml',
         'security/ir.model.access.csv',
         'security/operaciones_rules.xml',
+        'data/operaciones_data.xml',
         'views/operaciones_puesto_views.xml',
         'views/hr_employee_views.xml',
         'views/operaciones_novedad_views.xml',
         'views/operaciones_alerta_views.xml',
+        'views/operaciones_tablero_views.xml',
         'views/operaciones_menus.xml',
     ],
+    'assets': {
+        'web.assets_backend': ['forsemax_operaciones/static/src/scss/operaciones.scss'],
+    },
     'installable': True,
     'application': True,
     'auto_install': False,

@@ -15,3 +15,10 @@ access_alerta_medico,operaciones.alerta.medico,model_operaciones_alerta,group_op
 access_alerta_th,operaciones.alerta.th,model_operaciones_alerta,group_operaciones_talento_humano,1,1,0,0
 access_alerta_director,operaciones.alerta.director,model_operaciones_alerta,group_operaciones_director,1,1,1,1
 access_alerta_system,operaciones.alerta.system,model_operaciones_alerta,base.group_system,1,1,1,1
+access_tablero_centralista,operaciones.tablero.centralista,model_operaciones_tablero,group_operaciones_centralista,1,0,0,0
+access_tablero_asistente,operaciones.tablero.asistente,model_operaciones_tablero,group_operaciones_asistente,1,0,0,0
+access_tablero_contabilidad,operaciones.tablero.contabilidad,model_operaciones_tablero,group_operaciones_contabilidad,1,0,0,0
+access_tablero_medico,operaciones.tablero.medico,model_operaciones_tablero,group_operaciones_medico,1,0,0,0
+access_tablero_th,operaciones.tablero.th,model_operaciones_tablero,group_operaciones_talento_humano,1,0,0,0
+access_tablero_director,operaciones.tablero.director,model_operaciones_tablero,group_operaciones_director,1,0,0,0
+access_tablero_system,operaciones.tablero.system,model_operaciones_tablero,base.group_system,1,1,1,1

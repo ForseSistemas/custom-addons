@@ -26,12 +26,86 @@
         </field>
     </record>
 
+    <record id="view_operaciones_novedad_kanban" model="ir.ui.view">
+        <field name="name">operaciones.novedad.kanban</field>
+        <field name="model">operaciones.novedad</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="turno" class="o_op_kanban" records_draggable="false"
+                    quick_create="false" group_create="false" group_delete="false"
+                    group_edit="false">
+                <field name="color"/>
+                <field name="employee_id"/>
+                <field name="pendiente_cobertura"/>
+                <field name="cubre_id"/>
+                <field name="fecha"/>
+                <templates>
+                    <t t-name="kanban-box">
+                        <div t-attf-class="#{kanban_color(record.color.raw_value)} oe_kanban_global_click o_op_kanban_card">
+                            <div class="d-flex align-items-center">
+                                <img class="o_op_avatar me-2" alt="Agente"
+                                     t-att-src="kanban_image('hr.employee.public', 'avatar_128', record.employee_id.raw_value)"/>
+                                <div class="flex-grow-1 overflow-hidden">
+                                    <strong class="o_op_nombre"><field name="employee_id"/></strong>
+                                    <div class="text-muted small"><field name="puesto_id"/></div>
+                                </div>
+                            </div>
+                            <div class="mt-2">
+                                <field name="tipo" widget="badge"
+                                       decoration-danger="tipo == 'falto'"
+                                       decoration-success="justificado"
+                                       decoration-warning="tipo == 'renuncia'"
+                                       decoration-info="tipo not in ('falto', 'renuncia') and not justificado"/>
+                                <span t-if="record.pendiente_cobertura.raw_value"
+                                      class="badge rounded-pill text-bg-warning ms-1">Sin cobertura</span>
+                            </div>
+                            <div t-if="record.cubre_id.raw_value" class="small mt-1">
+                                <i class="fa fa-exchange me-1" title="Cubre"/>
+                                <field name="cubre_id"/>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mt-1 small text-muted">
+                                <field name="fecha"/>
+                                <field name="estado_pago" widget="badge"
+                                       decoration-warning="estado_pago == 'pendiente'"
+                                       decoration-success="estado_pago == 'pagado'"
+                                       invisible="estado_pago == 'no_aplica'"/>
+                            </div>
+                            <field name="justificado" invisible="1"/>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_operaciones_novedad_calendar" model="ir.ui.view">
+        <field name="name">operaciones.novedad.calendar</field>
+        <field name="model">operaciones.novedad</field>
+        <field name="arch" type="xml">
+            <calendar string="Calendario de novedades" date_start="fecha" color="color"
+                      mode="month" quick_create="0" event_open_popup="0">
+                <field name="employee_id"/>
+                <field name="tipo"/>
+            </calendar>
+        </field>
+    </record>
+
     <record id="view_operaciones_novedad_form" model="ir.ui.view">
         <field name="name">operaciones.novedad.form</field>
         <field name="model">operaciones.novedad</field>
         <field name="arch" type="xml">
             <form string="Novedad">
+                <header>
+                    <field name="estado_pago" widget="statusbar" invisible="not requiere_pago"
+                           statusbar_visible="pendiente,pagado"/>
+                </header>
                 <sheet>
+                    <widget name="web_ribbon" title="FALTO" bg_color="text-bg-danger"
+                            invisible="tipo != 'falto'"/>
+                    <widget name="web_ribbon" title="RENUNCIA" bg_color="text-bg-warning"
+                            invisible="tipo != 'renuncia'"/>
+                    <widget name="web_ribbon" title="JUSTIFICADA" bg_color="text-bg-success"
+                            invisible="not justificado or tipo in ('falto', 'renuncia')"/>
+                    <field name="justificado" invisible="1"/>
                     <field name="requiere_cobertura" invisible="1"/>
                     <field name="requiere_pago" invisible="1"/>
                     <field name="currency_id" invisible="1"/>
@@ -44,6 +118,9 @@
                     </div>
                     <field name="pendiente_cobertura" invisible="1"/>
                     <field name="origen" invisible="1"/>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1" placeholder="Nueva novedad"/></h1>
+                    </div>
                     <group>
                         <group string="Turno">
                             <field name="fecha"/>
@@ -136,7 +213,7 @@
     <record id="action_operaciones_novedad" model="ir.actions.act_window">
         <field name="name">Novedades</field>
         <field name="res_model">operaciones.novedad</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">kanban,tree,form,calendar</field>
         <field name="context">{'search_default_hoy': 1}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">Registre la primera novedad de turno</p>

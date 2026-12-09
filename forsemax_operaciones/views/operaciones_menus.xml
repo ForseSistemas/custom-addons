@@ -3,7 +3,14 @@
     <menuitem id="menu_operaciones_root"
               name="Operaciones"
               groups="group_operaciones_centralista,group_operaciones_asistente,group_operaciones_contabilidad,group_operaciones_medico,group_operaciones_talento_humano,base.group_system"
+              web_icon="forsemax_operaciones,static/description/icon.png"
               sequence="20"/>
+
+    <menuitem id="menu_operaciones_tablero"
+              name="Tablero"
+              parent="menu_operaciones_root"
+              action="action_operaciones_tablero"
+              sequence="1"/>
 
     <menuitem id="menu_operaciones_novedades"
               name="Novedades"
