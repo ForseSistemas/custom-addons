@@ -95,6 +95,10 @@
         <field name="arch" type="xml">
             <form string="Novedad">
                 <header>
+                    <button name="action_registrar_pago" type="object" string="Registrar pago"
+                            class="btn-primary"
+                            invisible="estado_pago != 'pendiente'"
+                            groups="forsemax_operaciones.group_operaciones_contabilidad"/>
                     <field name="estado_pago" widget="statusbar" invisible="not requiere_pago"
                            statusbar_visible="pendiente,pagado"/>
                 </header>

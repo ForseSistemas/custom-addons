@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_operaciones_pago_tree" model="ir.ui.view">
+        <field name="name">operaciones.pago.tree</field>
+        <field name="model">operaciones.pago</field>
+        <field name="arch" type="xml">
+            <tree string="Pagos" create="0">
+                <field name="fecha_pago"/>
+                <field name="fecha_novedad"/>
+                <field name="periodo" optional="show"/>
+                <field name="puesto_id" optional="show"/>
+                <field name="beneficiario"/>
+                <field name="metodo"/>
+                <field name="comprobante"/>
+                <field name="monto_base" sum="Base"/>
+                <field name="recargo" sum="Recargos"/>
+                <field name="total" sum="Total"/>
+                <field name="pagado_por_id" optional="hide"/>
+                <field name="currency_id" column_invisible="1"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_operaciones_pago_form" model="ir.ui.view">
+        <field name="name">operaciones.pago.form</field>
+        <field name="model">operaciones.pago</field>
+        <field name="arch" type="xml">
+            <form string="Pago de cobertura">
+                <sheet>
+                    <group>
+                        <group string="Cobertura">
+                            <field name="novedad_id" options="{'no_create': True}"
+                                   readonly="id"/>
+                            <field name="fecha_novedad"/>
+                            <field name="puesto_id"/>
+                            <field name="periodo"/>
+                        </group>
+                        <group string="Importe">
+                            <field name="currency_id" invisible="1"/>
+                            <field name="monto_base" readonly="1" force_save="1"/>
+                            <field name="metodo"/>
+                            <field name="recargo"/>
+                            <field name="total"/>
+                            <field name="fecha_pago"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Beneficiario">
+                            <field name="beneficiario"/>
+                            <field name="cedula_beneficiario"/>
+                            <field name="banco" required="metodo == 'transferencia'"
+                                   invisible="metodo != 'transferencia'"/>
+                            <field name="tipo_cuenta" required="metodo == 'transferencia'"
+                                   invisible="metodo != 'transferencia'"/>
+                            <field name="nro_cuenta" required="metodo == 'transferencia'"
+                                   invisible="metodo != 'transferencia'"/>
+                        </group>
+                        <group string="Comprobante">
+                            <field name="comprobante"/>
+                            <field name="comprobante_imagen" filename="comprobante_nombre"/>
+                            <field name="comprobante_nombre" invisible="1"/>
+                            <field name="pagado_por_id"/>
+                        </group>
+                    </group>
+                    <field name="observaciones" placeholder="Observaciones..."/>
+                </sheet>
+                <footer invisible="not context.get('default_novedad_id')">
+                    <button string="Registrar pago" type="object" name="action_guardar_cerrar"
+                            class="btn-primary" data-hotkey="q"/>
+                    <button string="Cancelar" special="cancel" data-hotkey="x"/>
+                </footer>
+                <div class="oe_chatter" invisible="not id">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_operaciones_pago_search" model="ir.ui.view">
+        <field name="name">operaciones.pago.search</field>
+        <field name="model">operaciones.pago</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="beneficiario"/>
+                <field name="comprobante"/>
+                <field name="puesto_id"/>
+                <field name="periodo"/>
+                <filter string="Transferencia" name="f_transf" domain="[('metodo', '=', 'transferencia')]"/>
+                <filter string="Banco del Barrio" name="f_barrio" domain="[('metodo', '=', 'banco_barrio')]"/>
+                <filter string="Cajero" name="f_cajero" domain="[('metodo', '=', 'cajero')]"/>
+                <separator/>
+                <filter string="Pagado hoy" name="f_hoy"
+                        domain="[('fecha_pago', '&gt;=', datetime.datetime.combine(context_today(), datetime.time(0,0,0)))]"/>
+                <group expand="0" string="Agrupar por">
+                    <filter string="Periodo de nómina" name="g_periodo" context="{'group_by': 'periodo'}"/>
+                    <filter string="Método" name="g_metodo" context="{'group_by': 'metodo'}"/>
+                    <filter string="Puesto" name="g_puesto" context="{'group_by': 'puesto_id'}"/>
+                    <filter string="Beneficiario" name="g_benef" context="{'group_by': 'beneficiario'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_operaciones_pago_pivot" model="ir.ui.view">
+        <field name="name">operaciones.pago.pivot</field>
+        <field name="model">operaciones.pago</field>
+        <field name="arch" type="xml">
+            <pivot string="Pagos">
+                <field name="periodo" type="row"/>
+                <field name="metodo" type="col"/>
+                <field name="total" type="measure"/>
+                <field name="recargo" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_operaciones_pago_graph" model="ir.ui.view">
+        <field name="name">operaciones.pago.graph</field>
+        <field name="model">operaciones.pago</field>
+        <field name="arch" type="xml">
+            <graph string="Pagos" type="bar">
+                <field name="periodo"/>
+                <field name="total" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="action_operaciones_pago" model="ir.actions.act_window">
+        <field name="name">Pagos realizados</field>
+        <field name="res_model">operaciones.pago</field>
+        <field name="view_mode">tree,form,pivot,graph</field>
+        <field name="context">{'search_default_g_periodo': 1}</field>
+    </record>
+
+    <record id="action_operaciones_pago_pendiente" model="ir.actions.act_window">
+        <field name="name">Pagos pendientes</field>
+        <field name="res_model">operaciones.novedad</field>
+        <field name="view_mode">tree,form</field>
+        <field name="domain">[('estado_pago', '=', 'pendiente')]</field>
+    </record>
+</odoo>
