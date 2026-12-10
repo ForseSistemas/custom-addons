@@ -18,6 +18,24 @@
               action="action_operaciones_novedad"
               sequence="10"/>
 
+    <menuitem id="menu_operaciones_pagos"
+              name="Pagos"
+              parent="menu_operaciones_root"
+              groups="group_operaciones_contabilidad,base.group_system"
+              sequence="15"/>
+
+    <menuitem id="menu_operaciones_pagos_pendientes"
+              name="Pendientes de pago"
+              parent="menu_operaciones_pagos"
+              action="action_operaciones_pago_pendiente"
+              sequence="1"/>
+
+    <menuitem id="menu_operaciones_pagos_realizados"
+              name="Pagos realizados"
+              parent="menu_operaciones_pagos"
+              action="action_operaciones_pago"
+              sequence="2"/>
+
     <menuitem id="menu_operaciones_alertas"
               name="Alertas"
               parent="menu_operaciones_root"

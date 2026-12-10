@@ -2,7 +2,7 @@
 from datetime import timedelta
 
 from odoo import _, api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 TURNOS = [
     ('diurno', 'Diurno'),
@@ -139,6 +139,8 @@ class OperacionesNovedad(models.Model):
         [('no_aplica', 'No aplica'), ('pendiente', 'Pendiente'), ('pagado', 'Pagado')],
         default='no_aplica', required=True, tracking=True,
     )
+
+    pago_ids = fields.One2many('operaciones.pago', 'novedad_id', string='Pagos')
 
     company_id = fields.Many2one(
         'res.company', default=lambda self: self.env.company,
@@ -298,7 +300,7 @@ class OperacionesNovedad(models.Model):
         mismo día: se traspasa la cobertura y se elimina el FALTO."""
         empleado = vals.get('employee_id')
         if not empleado:
-            return 0
+            return 0, []
         fecha = fields.Date.to_date(vals.get('fecha')) or fields.Date.context_today(self)
         faltos = self.sudo().search([
             ('employee_id', '=', empleado),
@@ -314,23 +316,32 @@ class OperacionesNovedad(models.Model):
                     'estado_pago': falto.estado_pago,
                 })
         cantidad = len(faltos)
-        faltos.unlink()
-        return cantidad
+        # Un falto ya pagado conserva su pago: se elimina después de mover el pago
+        # a la novedad nueva (ver create).
+        con_pago = faltos.filtered('pago_ids')
+        # Se libera la cobertura para que no choque con la regla de unicidad.
+        con_pago.with_context(mover_pago=True).write({'cubre_id': False})
+        (faltos - con_pago).unlink()
+        return cantidad, con_pago.ids
 
     @api.model_create_multi
     def create(self, vals_list):
         absorbidos = []
+        faltos_con_pago = []
         for vals in vals_list:
             cantidad = 0
             if (
                 vals.get('origen', 'central') in ORIGENES_ABSORBEN
                 and vals.get('tipo') in TIPOS_JUSTIFICADOS
             ):
-                cantidad = self._absorber_faltos(vals)
+                cantidad, con_pago = self._absorber_faltos(vals)
+                faltos_con_pago.extend(con_pago)
             absorbidos.append(cantidad)
             if vals.get('tipo') in TIPOS_PAGO and (vals.get('monto') or 0) > 0:
                 vals.setdefault('estado_pago', 'pendiente')
         records = super().create(vals_list)
+        if faltos_con_pago:
+            self._mover_pagos_de_faltos(records, faltos_con_pago)
         for rec, cantidad in zip(records, absorbidos):
             if cantidad:
                 rec.message_post(body=_(
@@ -339,6 +350,43 @@ class OperacionesNovedad(models.Model):
             if rec.origen in ORIGENES_MANUALES:
                 rec._disparar_reglas()
         return records
+
+    @api.model
+    def _mover_pagos_de_faltos(self, nuevas, faltos_ids):
+        faltos = self.sudo().browse(faltos_ids)
+        for falto in faltos:
+            destino = nuevas.filtered(
+                lambda n: n.employee_id == falto.employee_id and n.fecha == falto.fecha
+            )[:1]
+            if destino:
+                falto.pago_ids.sudo().with_context(mover_pago=True).write(
+                    {'novedad_id': destino.id})
+                destino.sudo().estado_pago = 'pagado'
+        faltos.unlink()
+
+    def action_registrar_pago(self):
+        self.ensure_one()
+        if self.estado_pago != 'pendiente':
+            raise UserError(_('Esta novedad no tiene un pago pendiente.'))
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Registrar pago'),
+            'res_model': 'operaciones.pago',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {'default_novedad_id': self.id, 'default_monto_base': self.monto,
+                        'default_beneficiario': self.cubre_id.sudo().name,
+                        'default_cedula_beneficiario': self.cubre_id.sudo().identification_id},
+        }
+
+    def write(self, vals):
+        if {'monto', 'cubre_id'} & set(vals):
+            pagadas = self.filtered(lambda n: n.estado_pago == 'pagado' and n.pago_ids)
+            if pagadas and not self.env.context.get('mover_pago'):
+                raise UserError(_(
+                    'No se puede cambiar el monto ni quien cubre en una novedad ya pagada. '
+                    'Elimine primero el pago (solo el director puede hacerlo).'))
+        return super().write(vals)
 
     def _disparar_reglas(self):
         self.ensure_one()

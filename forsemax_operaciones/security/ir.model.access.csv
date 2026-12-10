@@ -22,3 +22,6 @@ access_tablero_medico,operaciones.tablero.medico,model_operaciones_tablero,group
 access_tablero_th,operaciones.tablero.th,model_operaciones_tablero,group_operaciones_talento_humano,1,0,0,0
 access_tablero_director,operaciones.tablero.director,model_operaciones_tablero,group_operaciones_director,1,0,0,0
 access_tablero_system,operaciones.tablero.system,model_operaciones_tablero,base.group_system,1,1,1,1
+access_pago_contabilidad,operaciones.pago.contabilidad,model_operaciones_pago,group_operaciones_contabilidad,1,1,1,0
+access_pago_director,operaciones.pago.director,model_operaciones_pago,group_operaciones_director,1,1,1,1
+access_pago_system,operaciones.pago.system,model_operaciones_pago,base.group_system,1,1,1,1
