@@ -28,6 +28,10 @@
                     <field name="state" widget="statusbar" statusbar_visible="activa,atendida"/>
                 </header>
                 <sheet>
+                    <widget name="web_ribbon" title="ACTIVA" bg_color="text-bg-danger"
+                            invisible="state != 'activa'"/>
+                    <widget name="web_ribbon" title="ATENDIDA" bg_color="text-bg-success"
+                            invisible="state != 'atendida'"/>
                     <group>
                         <group>
                             <field name="tipo"/>

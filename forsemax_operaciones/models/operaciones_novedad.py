@@ -43,6 +43,20 @@ TIPOS_PAGO = (
 TIPOS_JUSTIFICADOS = (
     'descanso_medico', 'asistencia_medica', 'calamidad_domestica', 'cita_medica',
 )
+# Color de la tarjeta/calendario según el tipo (índices de color de Odoo)
+COLOR_POR_TIPO = {
+    'falto': 1,                # rojo
+    'renuncia': 9,             # fucsia
+    'adelanto_guardia': 3,     # amarillo
+    'cambio': 3,
+    'hueca': 3,
+    'descanso_medico': 10,     # verde
+    'asistencia_medica': 10,
+    'cita_medica': 10,
+    'calamidad_domestica': 10,
+    'permiso_paternidad': 4,   # celeste
+}
+COLOR_OTROS = 7                # azul medio: apoyo, custodia, fluvial, incremento, patrulla
 # Origen de las novedades que pasan por las reglas de registro manual
 ORIGENES_MANUALES = ('central', 'talento_humano')
 # Origenes cuyo justificado absorbe el FALTO previo (incluye el certificado médico)
@@ -103,6 +117,8 @@ class OperacionesNovedad(models.Model):
     )
     adelanto_origen_id = fields.Many2one('operaciones.novedad', string='Adelanto de origen')
 
+    color = fields.Integer(compute='_compute_color', store=True)
+
     requiere_cobertura = fields.Boolean(compute='_compute_requiere')
     requiere_pago = fields.Boolean(compute='_compute_requiere')
 
@@ -136,9 +152,7 @@ class OperacionesNovedad(models.Model):
     def _compute_name(self):
         etiquetas = dict(self._fields['tipo'].selection)
         for rec in self:
-            rec.name = '%s - %s - %s' % (
-                etiquetas.get(rec.tipo, ''), rec.employee_id.name or '', rec.fecha or '',
-            )
+            rec.name = '%s - %s' % (etiquetas.get(rec.tipo, ''), rec.employee_id.name or '')
 
     @api.depends('employee_id')
     def _compute_puesto(self):
@@ -149,6 +163,11 @@ class OperacionesNovedad(models.Model):
     def _compute_justificado(self):
         for rec in self:
             rec.justificado = rec.tipo in TIPOS_JUSTIFICADOS
+
+    @api.depends('tipo')
+    def _compute_color(self):
+        for rec in self:
+            rec.color = COLOR_POR_TIPO.get(rec.tipo, COLOR_OTROS)
 
     @api.depends('tipo')
     def _compute_requiere(self):
@@ -384,36 +403,43 @@ class OperacionesNovedad(models.Model):
             ('origen', 'in', list(ORIGENES_MANUALES)),
         ])
         fechas = sorted(set(faltos.mapped('fecha')))
-        if len(fechas) < 3:
+        if self.fecha not in fechas:
             return
-        consecutivas, inicio = 1, fechas[-1]
-        for i in range(len(fechas) - 2, -1, -1):
-            if (fechas[i + 1] - fechas[i]).days == 1:
-                consecutivas += 1
-                inicio = fechas[i]
-            else:
-                break
+        # Racha de días seguidos que incluye la fecha de este registro (aunque se
+        # registre tarde, por detrás de un falto más reciente).
+        pos = fechas.index(self.fecha)
+        ini = fin = pos
+        while ini > 0 and (fechas[ini] - fechas[ini - 1]).days == 1:
+            ini -= 1
+        while fin < len(fechas) - 1 and (fechas[fin + 1] - fechas[fin]).days == 1:
+            fin += 1
+        consecutivas = fin - ini + 1
         if consecutivas < 3:
             return
-        fin = fechas[-1]
+        inicio, fin_fecha = fechas[ini], fechas[fin]
         Alerta = self.env['operaciones.alerta'].sudo()
         activa = Alerta.search([
             ('employee_id', '=', self.employee_id.id),
             ('tipo', '=', 'consecutivas'),
             ('state', '=', 'activa'),
-            ('fecha_inicio', '=', inicio),
+            ('fecha_inicio', '<=', fin_fecha),
+            ('fecha_fin', '>=', inicio),
         ], limit=1)
         if activa:
-            # La racha sigue: se actualiza la alerta en vez de crear otra.
-            if activa.fecha_fin != fin:
-                activa.write({'dias_consecutivos': consecutivas, 'fecha_fin': fin})
+            # La racha sigue o se completó por atrás: se actualiza en vez de duplicar.
+            if (activa.fecha_inicio, activa.fecha_fin) != (inicio, fin_fecha):
+                activa.write({
+                    'dias_consecutivos': consecutivas,
+                    'fecha_inicio': inicio,
+                    'fecha_fin': fin_fecha,
+                })
             return
         Alerta.create({
             'tipo': 'consecutivas',
             'employee_id': self.employee_id.id,
             'dias_consecutivos': consecutivas,
             'fecha_inicio': inicio,
-            'fecha_fin': fin,
+            'fecha_fin': fin_fecha,
         })
 
     def _crear_alerta_renuncia(self):

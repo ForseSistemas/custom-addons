@@ -134,7 +134,10 @@ class TestNovedades(TransactionCase):
 
     def test_adelanto_sin_cubre_no_genera_nada(self):
         self._nov(self.ana, 'adelanto_guardia')
-        self.assertFalse(self.Novedad.search([('origen', '=', 'adelanto_auto')]))
+        self.assertFalse(self.Novedad.search([
+            ('origen', '=', 'adelanto_auto'),
+            ('employee_id', 'in', (self.ana | self.beto | self.carla).ids),
+        ]))
 
     def test_adelanto_exime_falto(self):
         self._nov(self.ana, 'adelanto_guardia', turno='diurno', cubre_id=self.beto.id)
@@ -168,6 +171,25 @@ class TestNovedades(TransactionCase):
         self.assertEqual(len(alerta), 1)
         self.assertEqual(alerta.dias_consecutivos, 4)
         self.assertEqual(alerta.fecha_fin, self.hoy + timedelta(days=3))
+
+    def test_falto_registrado_tarde_completa_la_racha(self):
+        """Se registran los días 0, 2 y 3 y al final el día 1: debe saltar la alerta."""
+        for dia in (0, 2, 3):
+            self._nov(self.ana, 'falto', fecha=self.hoy + timedelta(days=dia))
+        self.assertFalse(self.Alerta.search([('employee_id', '=', self.ana.id)]))
+        self._nov(self.ana, 'falto', fecha=self.hoy + timedelta(days=1))
+        alerta = self.Alerta.search([('employee_id', '=', self.ana.id)])
+        self.assertEqual(len(alerta), 1)
+        self.assertEqual(alerta.dias_consecutivos, 4)
+        self.assertEqual(alerta.fecha_inicio, self.hoy)
+
+    def test_falto_atrasado_no_duplica_la_alerta(self):
+        self._faltos_seguidos(self.ana, 3, inicio=self.hoy + timedelta(days=1))
+        self._nov(self.ana, 'falto', fecha=self.hoy)   # extiende la racha hacia atrás
+        alertas = self.Alerta.search([('employee_id', '=', self.ana.id)])
+        self.assertEqual(len(alertas), 1)
+        self.assertEqual(alertas.dias_consecutivos, 4)
+        self.assertEqual(alertas.fecha_inicio, self.hoy)
 
     def test_faltos_no_consecutivos_no_alertan(self):
         for dia in (0, 1, 3):

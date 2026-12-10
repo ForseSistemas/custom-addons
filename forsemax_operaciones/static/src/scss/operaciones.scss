@@ -1,0 +1,80 @@
+// Estilos de FORSEMAX Operaciones. Para cambiar la paleta basta editar estas variables.
+$op-info: #0b5fa5;
+$op-danger: #c0392b;
+$op-warning: #d9830b;
+$op-violet: #6c4bb5;
+$op-alert: #a61e4d;
+$op-neutral: #4f5d6e;
+
+// ---------- Tablero ----------
+.o_op_tablero {
+    .o_op_header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        h1 { margin: 0; color: $op-info; font-weight: 700; }
+    }
+
+    .o_op_grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+        gap: 16px;
+        margin-top: 20px;
+    }
+
+    .o_op_card {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        text-align: left;
+        padding: 18px 20px;
+        border: 0;
+        border-radius: 14px;
+        color: #fff;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, .15);
+        transition: transform .12s ease, box-shadow .12s ease;
+
+        .o_op_num, .o_op_num * {
+            font-size: 2.8rem;
+            font-weight: 700;
+            line-height: 1.05;
+            color: #fff;
+        }
+        .o_op_label { font-size: 1rem; opacity: .95; }
+        .o_op_sub, .o_op_sub * { font-size: .9rem; opacity: .9; color: #fff; }
+    }
+
+    button.o_op_card {
+        cursor: pointer;
+        &:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 14px rgba(0, 0, 0, .22);
+        }
+    }
+
+    .o_op_card_info { background: $op-info; }
+    .o_op_card_danger { background: $op-danger; }
+    .o_op_card_warning { background: $op-warning; }
+    .o_op_card_violet { background: $op-violet; }
+    .o_op_card_alert { background: $op-alert; }
+    .o_op_card_neutral { background: $op-neutral; }
+}
+
+// ---------- Kanban de novedades ----------
+.o_op_kanban {
+    .o_op_avatar {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        object-fit: cover;
+        flex-shrink: 0;
+    }
+    .o_op_nombre {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}

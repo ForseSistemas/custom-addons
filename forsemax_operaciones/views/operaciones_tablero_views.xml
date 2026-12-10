@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_operaciones_tablero_form" model="ir.ui.view">
+        <field name="name">operaciones.tablero.form</field>
+        <field name="model">operaciones.tablero</field>
+        <field name="arch" type="xml">
+            <form string="Tablero" create="false" edit="false" delete="false" class="o_op_tablero">
+                <sheet>
+                    <field name="currency_id" invisible="1"/>
+                    <div class="o_op_header">
+                        <h1>Operaciones</h1>
+                        <div class="o_op_fecha text-muted">Hoy es <field name="fecha_hoy"/></div>
+                    </div>
+                    <div class="o_op_grid">
+                        <button type="object" name="action_ver_novedades_hoy"
+                                class="o_op_card o_op_card_info">
+                            <field name="novedades_hoy" class="o_op_num"/>
+                            <span class="o_op_label">Novedades de hoy</span>
+                        </button>
+                        <button type="object" name="action_ver_faltos_hoy"
+                                class="o_op_card o_op_card_danger">
+                            <field name="faltos_hoy" class="o_op_num"/>
+                            <span class="o_op_label">Faltos de hoy</span>
+                        </button>
+                        <button type="object" name="action_ver_sin_cobertura"
+                                class="o_op_card o_op_card_warning">
+                            <field name="sin_cobertura" class="o_op_num"/>
+                            <span class="o_op_label">Turnos sin cobertura</span>
+                        </button>
+                        <button type="object" name="action_ver_pagos_pendientes"
+                                class="o_op_card o_op_card_violet">
+                            <field name="pagos_pendientes" class="o_op_num"/>
+                            <span class="o_op_label">Pagos pendientes</span>
+                            <field name="monto_pendiente" widget="monetary" class="o_op_sub"/>
+                        </button>
+                        <button type="object" name="action_ver_alertas"
+                                class="o_op_card o_op_card_alert"
+                                groups="forsemax_operaciones.group_operaciones_asistente,forsemax_operaciones.group_operaciones_medico,forsemax_operaciones.group_operaciones_talento_humano">
+                            <field name="alertas_activas" class="o_op_num"/>
+                            <span class="o_op_label">Alertas de ausentismo activas</span>
+                        </button>
+                        <div class="o_op_card o_op_card_neutral">
+                            <field name="personal_activo" class="o_op_num"/>
+                            <span class="o_op_label">Personal activo</span>
+                        </div>
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_operaciones_tablero" model="ir.actions.act_window">
+        <field name="name">Tablero</field>
+        <field name="res_model">operaciones.tablero</field>
+        <field name="view_mode">form</field>
+        <field name="res_id" ref="tablero_unico"/>
+    </record>
+</odoo>
