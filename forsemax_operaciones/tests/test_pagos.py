@@ -144,3 +144,21 @@ class TestPagos(TransactionCase):
         self.assertEqual(form.nro_cuenta, '777')
         self.assertEqual(form.beneficiario, 'Carla Cubre')
         self.assertEqual(form.monto_base, 15.0)
+
+    def test_estado_pendiente_desde_formulario_web(self):
+        """El formulario envía estado_pago='no_aplica' explícito."""
+        nov = self.env['operaciones.novedad'].create({
+            'employee_id': self.ana.id, 'tipo': 'hueca', 'fecha': date(2026, 4, 1),
+            'origen': 'central', 'cubre_id': self.carla.id, 'monto': 30.0,
+            'tipo_pago': 'guardia_pagada', 'estado_pago': 'no_aplica',
+        })
+        self.assertEqual(nov.estado_pago, 'pendiente')
+
+    def test_editar_monto_activa_el_pago(self):
+        nov = self.env['operaciones.novedad'].create({
+            'employee_id': self.ana.id, 'tipo': 'falto', 'fecha': date(2026, 4, 2),
+            'origen': 'central', 'cubre_id': self.carla.id,
+        })
+        self.assertEqual(nov.estado_pago, 'no_aplica')
+        nov.write({'monto': 15.0})
+        self.assertEqual(nov.estado_pago, 'pendiente')

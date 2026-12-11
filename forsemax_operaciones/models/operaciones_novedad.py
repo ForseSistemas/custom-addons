@@ -337,8 +337,12 @@ class OperacionesNovedad(models.Model):
                 cantidad, con_pago = self._absorber_faltos(vals)
                 faltos_con_pago.extend(con_pago)
             absorbidos.append(cantidad)
-            if vals.get('tipo') in TIPOS_PAGO and (vals.get('monto') or 0) > 0:
-                vals.setdefault('estado_pago', 'pendiente')
+            # El formulario web envía estado_pago='no_aplica' por defecto: también se corrige.
+            if (
+                vals.get('tipo') in TIPOS_PAGO and (vals.get('monto') or 0) > 0
+                and vals.get('estado_pago', 'no_aplica') == 'no_aplica'
+            ):
+                vals['estado_pago'] = 'pendiente'
         records = super().create(vals_list)
         if faltos_con_pago:
             self._mover_pagos_de_faltos(records, faltos_con_pago)
@@ -386,7 +390,13 @@ class OperacionesNovedad(models.Model):
                 raise UserError(_(
                     'No se puede cambiar el monto ni quien cubre en una novedad ya pagada. '
                     'Elimine primero el pago (solo el director puede hacerlo).'))
-        return super().write(vals)
+        res = super().write(vals)
+        if 'estado_pago' not in vals and ({'tipo', 'monto'} & set(vals)):
+            self.filtered(
+                lambda n: n.estado_pago == 'no_aplica' and n.tipo in TIPOS_PAGO
+                and (n.monto or 0) > 0
+            ).write({'estado_pago': 'pendiente'})
+        return res
 
     def _disparar_reglas(self):
         self.ensure_one()
